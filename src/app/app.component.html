@@ -1,0 +1,150 @@
+<div class="container">
+  <h1>Лабораторная работа №5. Интерполяция функции</h1>
+
+  <div class="mode-buttons">
+    <button class="solve-btn" [class.secondary-btn]="inputMode === 'manual'" (click)="setInputMode('manual')">Ввод точек</button>
+    <button class="solve-btn" [class.secondary-btn]="inputMode === 'file'" (click)="setInputMode('file')">Данные из файла</button>
+    <button class="solve-btn" [class.secondary-btn]="inputMode === 'function'" (click)="setInputMode('function')">По функции</button>
+  </div>
+
+  <ng-container [ngSwitch]="inputMode">
+    <div class="controls" *ngSwitchCase="'manual'">
+      <div class="input-group" style="width: 100%;">
+        <label>Введите координаты точек (X и Y через пробел, каждая точка с новой строки):</label>
+        <textarea rows="9" [(ngModel)]="rawInput" (ngModelChange)="clearResults()"
+                  placeholder="2.10 3.7587&#10;2.15 4.1861&#10;2.20 4.9218"></textarea>
+      </div>
+    </div>
+
+    <div class="controls" *ngSwitchCase="'file'">
+      <div class="input-group file-group">
+        <label>Загрузите .txt-файл с точками в формате: x y</label>
+        <input type="file" accept=".txt,.dat,.csv" (change)="onFileSelected($event)">
+      </div>
+      <div class="input-group">
+        <label>Или загрузите один из тестовых наборов:</label>
+        <div class="mini-buttons">
+          <button class="solve-btn secondary-btn" (click)="loadTest(0)">Исходная</button>
+          <button class="solve-btn secondary-btn" (click)="loadTest(1)">Тест 1</button>
+          <button class="solve-btn secondary-btn" (click)="loadTest(2)">Тест 2</button>
+          <button class="solve-btn secondary-btn" (click)="loadTest(3)">Тест 3</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls" *ngSwitchCase="'function'">
+      <div class="input-group">
+        <label>Функция:</label>
+        <select [(ngModel)]="functionMode">
+          <option value="sin">sin(x)</option>
+          <option value="cos">cos(x)</option>
+          <option value="expPlusX">e^(-x) + x</option>
+          <option value="x2ln">x² + ln(x)</option>
+        </select>
+      </div>
+      <div class="input-group small-input">
+        <label>Левая граница a:</label>
+        <input type="number" step="0.01" [(ngModel)]="functionA">
+      </div>
+      <div class="input-group small-input">
+        <label>Правая граница b:</label>
+        <input type="number" step="0.01" [(ngModel)]="functionB">
+      </div>
+      <div class="input-group small-input">
+        <label>Количество точек:</label>
+        <input type="number" min="2" step="1" [(ngModel)]="functionCount">
+      </div>
+      <button class="solve-btn" (click)="buildFromFunction()">Сформировать таблицу</button>
+    </div>
+  </ng-container>
+
+  <div class="controls">
+    <div class="input-group small-input">
+      <label>Аргумент X для интерполяции:</label>
+      <input type="number" step="0.001" [(ngModel)]="xInput" (ngModelChange)="clearResults()">
+    </div>
+  </div>
+
+  <div class="action-buttons">
+    <button class="solve-btn secondary-btn" (click)="loadVariant15()">Загрузить исходную таблицу</button>
+    <button class="solve-btn" (click)="calculate()">Вычислить</button>
+    <button class="solve-btn export-btn" (click)="exportResultsToFile()" [disabled]="!results.length">Сохранить в файл</button>
+  </div>
+
+  <div class="error-box" *ngIf="errorMessage">{{ errorMessage }}</div>
+  <div class="log-box" *ngIf="logMessage">{{ logMessage }}</div>
+
+  <div class="results" *ngIf="results.length">
+    <div class="stat-item">
+      <strong>Сравнение:</strong> <span class="equals">{{ comparisonMessage }}</span>
+    </div>
+    <div class="vector-display">
+      <div class="vector-item" *ngFor="let result of results">
+        <strong>{{ result.name }}</strong><br>
+        <span class="muted-text">{{ result.formulaType }}</span><br>
+        f({{ format(result.x) }}) ≈ <span class="equals">{{ format(result.value, 10) }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-container" *ngIf="results.length">
+    <table class="iteration-table">
+      <thead>
+        <tr>
+          <th>Метод</th>
+          <th>Используемая запись</th>
+          <th>X</th>
+          <th>Значение</th>
+          <th>Комментарий</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let result of results">
+          <td>{{ result.name }}</td>
+          <td>{{ result.formulaType }}</td>
+          <td>{{ format(result.x) }}</td>
+          <td>{{ format(result.value, 10) }}</td>
+          <td class="left-text">
+            <div *ngIf="result.warning" class="warning-text">{{ result.warning }}</div>
+            <details>
+              <summary>Показать вычисления</summary>
+              <div *ngFor="let detail of result.details">{{ detail }}</div>
+            </details>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="table-container" *ngIf="differenceRows.length">
+    <h2>Таблица конечных разностей</h2>
+    <table class="iteration-table">
+      <thead>
+        <tr>
+          <th>i</th>
+          <th>x</th>
+          <th>y</th>
+          <th *ngFor="let header of differenceHeaders">{{ header }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of differenceRows">
+          <td>{{ row.index }}</td>
+          <td>{{ format(row.x, 8) }}</td>
+          <td>{{ format(row.y, 8) }}</td>
+          <td *ngFor="let diff of row.diffs">{{ format(diff, 8) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="chart-container">
+    <canvas #chartCanvas
+            (click)="onChartClick($event)"
+            (mousemove)="onChartMouseMove($event)"
+            (mouseleave)="clearChartHover()"></canvas>
+    <div class="chart-tooltip" *ngIf="chartTooltip" [style.left.px]="chartTooltip.left" [style.top.px]="chartTooltip.top">
+      {{ chartTooltip.text }}
+    </div>
+  </div>
+</div>
